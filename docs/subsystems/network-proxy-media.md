@@ -15,6 +15,9 @@
 
 - 下载与重试：[`src-tauri/src/net/edge.rs`](../../src-tauri/src/net/edge.rs) 的 `retryable_error()`、
   `with_retry()`、`fetch_bytes()`、`fetch_bytes_with_url()`（流式分块读取并向 [`src-tauri/src/media_stats.rs`](../../src-tauri/src/media_stats.rs) 的无锁原子计数器 `MEDIA_RX_BYTES` 累计接收字节，供前端缓冲态经 `media_rx_bytes` 计算实时网速；`edge_redirect_target()` 仅用于 `#[cfg(test)]`）。
+- 视频下载：[`src-tauri/src/api/download.rs`](../../src-tauri/src/api/download.rs) 的 `api_download_video()`、
+  `api_download_cancel()`；直链分块写盘，HLS 支持主/媒体清单、AES-128 分片解密与 fMP4/TS 拼接，
+  写入可写的下载目录（Android 优先 `Android/data/<包名>/files/Download`，失败回退应用私有目录）。
 - 源沙箱 HTTP 与加密原语：[`src-tauri/src/source/runtime.rs`](../../src-tauri/src/source/runtime.rs) 的
   `host_http_request()`、`send_host_attempt()`、`run_crypto_op()`（`host.fetch` 与 `host.crypto`）。
 - 线路基准同步：[`src-tauri/src/net/line.rs`](../../src-tauri/src/net/line.rs) 的
@@ -95,7 +98,10 @@
 7. `apply_byte_range()` 只处理单段 `bytes=`，支持 `start-end`、`start-`、`-suffix`；无效/多段
    范围退回完整 200，越界返回 416。m3u8 永远完整返回，避免原生播放器的 0-1 字节探测把
    `#EXTM3U` 截掉。Linux 的 loopback HTTP 还支持 HEAD，并只发送一份 `Content-Length`/CORS 头。
-8. `diagnose()` 用与真实请求相同的路径做 DNS → TCP → HTTP 探测，读取 Windows 注册表、
+8. 视频下载命令只接受 `api.play` 已返回的地址，并在入口再次执行 `parse_target()`；直链按分块读取写入
+   `.part` 后改名，HLS 逐片下载并按 `EXT-X-KEY` 解密后拼接，进度经 `Channel` 回传。下载不新增媒体路由，
+   URL、Cookie 与直链不写日志。
+9. `diagnose()` 用与真实请求相同的路径做 DNS → TCP → HTTP 探测，读取 Windows 注册表、
    macOS `scutil`、Linux `gsettings` 和进程环境变量，输出 `verdict/summary/advice`。`heal_client()`、`verdict()` 与
    `proxy_probe_error()` 均识别 `InvalidContentType` / `corrupt message`（TLS 端口返回明文 HTTP），
    在有代理时提示核对本机 HTTP 代理协议勿误填 `https://`，直连时归类 `tls_fail` 并给出切 DNS/代理建议。`test_proxy()`
@@ -126,7 +132,8 @@
 - 只有 `reqwest` 的 `system-proxy` feature 能读取 Windows/macOS 固定系统代理；PAC 不支持。
   Android 的系统 Wi-Fi 代理不生效，只有 VPN/TUN 或显式 `HGHUBX_PROXY`。
 - 媒体路由是有限入口，不是开放代理：只允许 `/img`、`/hls`、`/seg`，只接受 `u=` 目标，
-  不接受任意 path/host。不得把 iOS capability 端口或 Linux 17650 扩成通用转发。
+  不接受任意 path/host。不得把 iOS capability 端口或 Linux 17650 扩成通用转发。视频下载是独立命令，
+  不经过这些路由，分片与密钥请求仍走同一受限网络客户端。
 - 播放列表和分片缓存有上限；缓存键包含请求作用域（严格模式 + 媒体配置代次），旧配置的
   在途响应不能写进新作用域。
 - 失败读取不伪装成空数据：错误响应、HTML 落地页、缺少 `items/pagination` 都返回错误；

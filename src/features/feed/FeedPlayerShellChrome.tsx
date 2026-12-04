@@ -1,7 +1,7 @@
-import { lazy, Suspense, useLayoutEffect, useState, type Dispatch, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from "react";
 import { Button, SegmentedControl } from "../../shared/ui/ios/controls";
 import { Loader } from "../../shared/ui/ios/effects";
-import { fmtTime } from "../../shared/api/api";
+import { api, fmtTime } from "../../shared/api/api";
 import type { Episode, Post, VideoCard } from "../../shared/api/types";
 import { useStore, type PageInput, type Toast } from "../../shared/model/store";
 import { Sheet } from "../../shared/ui/ui";
@@ -66,6 +66,7 @@ type Props = {
   portraitFit: "contain" | "cover";
   setPortraitFit: Dispatch<SetStateAction<"contain" | "cover">>;
   playKey: string;
+  downloadUrl: string;
   curId: number;
   curEp: number;
   kind: "video" | "post";
@@ -105,7 +106,7 @@ export function FeedPlayerShellChrome({
   isDesktop, active, fs, idle, rotated, vpLandscape, theater, setTheater, fullscreen, controlsLocked,
   paused, duration, rate, setRate, effRate, gestureCue, lockedRate, onUnlockSpeed,
   muted, setMuted, volume, setVolume, swipeEp, setSwipeEp, preferHevc, setPreferHevc, portraitFit, setPortraitFit,
-  playKey, curId, curEp, kind, meta, likeCount, collectCount, episodes, related,
+  playKey, downloadUrl, curId, curEp, kind, meta, likeCount, collectCount, episodes, related,
   follows, followPending, post, articleHtml, panel, setPanel,
   scrub, barPct, onBarDown, onBarMove, onBarUp,
   pickEp, desktopNext, onNext, togglePip, lockControls, toggleFull, exitFs,
@@ -141,6 +142,51 @@ export function FeedPlayerShellChrome({
     });
   }, [duoDockedPanelOpen, setPanel]);
   const playbackDisabled = kind === "video" && !hasPlaybackCapability(capabilities);
+  const [download, setDownload] = useState<{ state: "downloading" | "done" | "error"; percent: number | null; message?: string } | null>(null);
+  const downloadId = useRef<string | null>(null);
+  const downloadScope = useRef("");
+  useEffect(() => {
+    if (downloadScope.current === playKey) return;
+    downloadScope.current = playKey;
+    const id = downloadId.current;
+    downloadId.current = null;
+    setDownload(null);
+    if (id) void api.cancelVideoDownload(id).catch(() => {});
+  }, [playKey]);
+  useEffect(() => () => {
+    const id = downloadId.current;
+    downloadId.current = null;
+    if (id) void api.cancelVideoDownload(id).catch(() => {});
+  }, []);
+  const startDownload = async () => {
+    if (!downloadUrl || downloadId.current) return;
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    downloadId.current = id;
+    setDownload({ state: "downloading", percent: 0 });
+    try {
+      const result = await api.downloadVideo(id, downloadUrl, meta.title, (progress) => {
+        if (downloadId.current !== id) return;
+        setDownload({ state: "downloading", percent: progress.percent ?? 0 });
+      });
+      if (downloadId.current !== id) return;
+      downloadId.current = null;
+      setDownload({ state: "done", percent: 100, message: result.path });
+      toast(tr("已保存到 {0}", result.path), "ok");
+    } catch (error) {
+      if (downloadId.current !== id) return;
+      downloadId.current = null;
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("取消")) { setDownload(null); return; }
+      setDownload({ state: "error", percent: null, message });
+      toast(tr("下载失败：{0}", message), "info");
+    }
+  };
+  const cancelDownload = () => {
+    const id = downloadId.current;
+    downloadId.current = null;
+    setDownload(null);
+    if (id) void api.cancelVideoDownload(id).catch(() => {});
+  };
   const liveMeta = { ...meta, like: likeCount, collect: collectCount };
   const landscapeStage = rotated || vpLandscape;
   const edgePad = landscapeStage ? 24 : 16;
@@ -385,6 +431,10 @@ export function FeedPlayerShellChrome({
               rate={rate} onRate={(value) => { onUnlockSpeed(); setRate(value); videoRef.current?.rate(value); }}
               preferHevc={preferHevc} onPreferHevc={setPreferHevc}
               portraitFit={portraitFit} onPortraitFit={setPortraitFit}
+              canDownload={!!downloadUrl}
+              download={download ?? undefined}
+              onDownload={() => void startDownload()}
+              onCancelDownload={cancelDownload}
               onClose={() => setPanel(null)} />
           </Sheet>
 

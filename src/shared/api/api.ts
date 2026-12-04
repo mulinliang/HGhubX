@@ -1,4 +1,4 @@
-import { invoke, type Channel } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { tracePlayback } from "../diagnostics/playbackDiagnostics";
 import type {
   AccountHistoryPage, AccountIdentity, AccountSnapshot, CommentPage, Detail, HotSearchVideo, HotTagItem, Paged, PlayInfo, Post, PostCategory, RankItem, TagGroup, TopicCard, TopicDetail, User, UserDirectory, UserProfile, VideoCard,
@@ -148,6 +148,15 @@ type WindowWithCacheBridge = Window & {
   __HG_CACHE__?: { clearWebCache?: () => number };
 };
 
+export type DownloadProgress = {
+  phase: "connecting" | "downloading" | "ready";
+  downloaded: number;
+  total: number | null;
+  percent: number | null;
+};
+
+export type DownloadResult = { path: string; bytes: number; kind: string };
+
 export const api = {
   boot: () =>
     call<{
@@ -203,6 +212,11 @@ export const api = {
 
   video: (id: number) => call<Detail>("api_video", { id }),
   play: (id: number, ep: number) => call<PlayInfo>("api_play", { id, ep }),
+  downloadVideo: (id: string, url: string, title: string, onProgress: (progress: DownloadProgress) => void) =>
+    invoke<DownloadResult>("api_download_video", {
+      id, url, title, onProgress: new Channel<DownloadProgress>(onProgress),
+    }),
+  cancelVideoDownload: (id: string) => invoke<boolean>("api_download_cancel", { id }),
 
   comments: (id: number, ep: number, page = 1, size = 20) =>
     call<CommentPage>("api_comments", { id, ep, page, size }),

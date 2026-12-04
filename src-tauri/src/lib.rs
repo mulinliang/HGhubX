@@ -371,6 +371,8 @@ pub fn run() {
             api::lines::proxy_state,
             api::lines::proxy_set,
             api::lines::proxy_test,
+            api::download::api_download_video,
+            api::download::api_download_cancel,
             api::update::check_update,
             api::update::download_tv_update,
             api::update::cancel_tv_update,

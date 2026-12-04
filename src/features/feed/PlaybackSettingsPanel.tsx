@@ -1,11 +1,13 @@
 import { Button, SegmentedControl, Surface } from "../../shared/ui/ios/controls";
 import { Toggle } from "../../shared/ui/ui";
-import { IBoltF, IClock, IClose, IExpand } from "../../shared/ui/icons";
+import { IBoltF, IClock, IClose, IDownload, IExpand } from "../../shared/ui/icons";
 import { tr } from "../../shared/i18n";
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-export function PlaybackSettingsPanel({ rate, onRate, preferHevc, onPreferHevc, portraitFit, onPortraitFit, onClose }: {
+type DownloadState = { state: "downloading" | "done" | "error"; percent: number | null; message?: string };
+
+export function PlaybackSettingsPanel({ rate, onRate, preferHevc, onPreferHevc, portraitFit, onPortraitFit, onClose, canDownload, download, onDownload, onCancelDownload }: {
   rate: number;
   onRate: (rate: number) => void;
   preferHevc: boolean;
@@ -13,6 +15,10 @@ export function PlaybackSettingsPanel({ rate, onRate, preferHevc, onPreferHevc, 
   portraitFit: "contain" | "cover";
   onPortraitFit: (fit: "contain" | "cover") => void;
   onClose: () => void;
+  canDownload?: boolean;
+  download?: DownloadState;
+  onDownload?: () => void;
+  onCancelDownload?: () => void;
 }) {
   return <div className="playback-settings-sheet">
     <header className="playback-settings-header">
@@ -50,6 +56,23 @@ export function PlaybackSettingsPanel({ rate, onRate, preferHevc, onPreferHevc, 
             {RATES.map(value => <Button key={value} aria-pressed={rate === value} aria-label={tr("倍速 {0} 倍", value)} onClick={() => onRate(value)}>{value}×</Button>)}
           </SegmentedControl>
         </div>
+        {onDownload && (
+          <div className="ios-settings-row playback-setting-row">
+            <span className="ios-setting-icon"><IDownload size={16} /></span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[14px] text-on">{tr("下载视频")}</div>
+              <div className="text-[12px] text-mut break-all">
+                {download?.state === "downloading" ? tr("下载中 {0}%", download.percent ?? 0)
+                  : download?.state === "done" ? tr("已保存到 {0}", download.message ?? "")
+                    : download?.state === "error" ? tr("下载失败：{0}", download.message ?? "")
+                      : tr("保存到本机后即可离线播放")}
+              </div>
+            </div>
+            {download?.state === "downloading"
+              ? <Button onClick={onCancelDownload}>{tr("取消")}</Button>
+              : <Button onClick={onDownload} disabled={!canDownload}>{tr("下载")}</Button>}
+          </div>
+        )}
       </Surface>
     </div>
   </div>;

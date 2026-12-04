@@ -107,7 +107,7 @@ function Probe() {
       gestureCue={null} lockedRate={0} onUnlockSpeed={() => {}}
       muted={muted} setMuted={setMuted} volume={1} setVolume={() => {}}
       swipeEp={swipeEp} setSwipeEp={setSwipeEp} preferHevc={preferHevc} setPreferHevc={setPreferHevc}
-      portraitFit={portraitFit} setPortraitFit={setPortraitFit} playKey="preview"
+      portraitFit={portraitFit} setPortraitFit={setPortraitFit} playKey="preview" downloadUrl=""
       curId={1} curEp={1} kind="video" meta={meta}
       likeCount={120} collectCount={36} episodes={meta.episodes} related={[]}
       follows={[]} followPending={false} articleHtml="" panel={null} setPanel={setPanel}

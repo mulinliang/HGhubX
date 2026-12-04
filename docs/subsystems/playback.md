@@ -80,6 +80,8 @@
    （同 key 在途请求由 `segment.rs` 的 `coalesce` 共享，不额外创建第二个 `<video>` 解码器）。
    仅请求 `${LOCAL}/hls?` 与 `${LOCAL}/seg?` 本地地址，跳过直通 `/seg` 的 MP4；按作用域+代次+URL 去重，
    切集、失活、切线或改代理时通过 `AbortController` 取消在途预热，预热失败静默吞掉不影响当前播放。
+9. 播放设置面板的「下载视频」把当前 `playUrl` 交给 `api_download_video`；下载在 Rust 侧独立完成，
+   不进入 HLS 恢复状态机，也不改变播放路由，详见[网络、代理与媒体](network-proxy-media.md)。
 
 ## 状态转换
 
